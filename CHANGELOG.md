@@ -1,3 +1,19 @@
+## [7.2.2](https://github.com/ExaDev/agent-permissions/compare/v7.2.1...v7.2.2) (2026-12-24)
+
+### Bug Fixes
+
+* **deps:** raise es-toolkit past GHSA-mc5p-3gj7-h877 ([6be4c7f](https://github.com/ExaDev/agent-permissions/commit/6be4c7f0b6a9baf1df28f95843fec2fc97c69492))
+
+### Build
+
+* **deps:** bump serde from 1.0.229 to 1.0.230 in /rust ([6013b03](https://github.com/ExaDev/agent-permissions/commit/6013b031ae8bbc9dc3a25f6a02b28b71287e28c9))
+
+### CI
+
+* **deps:** bump cargo-deny to 0.22.3 ([71a9385](https://github.com/ExaDev/agent-permissions/commit/71a93857f5c4d1c83b1fcc22c35deb28b4962b5b))
+* **deps:** bump taiki-e/install-action from 2.90.18 to 2.91.1 ([86be0a2](https://github.com/ExaDev/agent-permissions/commit/86be0a210844d3ed54c656755e52443d1f34e50a))
+* **deps:** bump taiki-e/install-action from 2.90.8 to 2.90.18 ([1860930](https://github.com/ExaDev/agent-permissions/commit/186093064505c351d13f52a7aa0365afa54b612e))
+
 ## [7.2.1](https://github.com/ExaDev/agent-permissions/compare/v7.2.0...v7.2.1) (2026-12-17)
 
 ### Documentation
