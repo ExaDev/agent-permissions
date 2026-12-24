@@ -1,3 +1,9 @@
+## [7.2.3](https://github.com/ExaDev/agent-permissions/compare/v7.2.2...v7.2.3) (2026-12-24)
+
+### Bug Fixes
+
+* **pkg:** start the MCP server from the published agent-perms package ([0f530c0](https://github.com/ExaDev/agent-permissions/commit/0f530c09fb3707b2b0638a073ddec0dd68fda773))
+
 ## [7.2.2](https://github.com/ExaDev/agent-permissions/compare/v7.2.1...v7.2.2) (2026-12-24)
 
 ### Bug Fixes
