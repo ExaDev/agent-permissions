@@ -115,7 +115,7 @@ interface PayloadCalls {
   depth?: number;
 }
 
-const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/;
+const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/s;
 
 /** The writes a Codex `apply_patch` call makes: each file it names, judged both as `Edit` and as `Write`. */
 function patchCalls(input: Readonly<Record<string, unknown>>): ToolCall[][] {
@@ -219,6 +219,9 @@ async function hookPolicies(
     {
       defaultMode: "autonomous",
       rules: (project.rules ?? []).filter((rule) => rule.tier !== "allow"),
+      ...(project.provenance === undefined
+        ? {}
+        : { provenance: project.provenance }),
       ...(project.delegation === undefined
         ? {}
         : { delegation: project.delegation }),

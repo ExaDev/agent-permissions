@@ -137,6 +137,15 @@ void describe("a Codex patch", () => {
     assert.equal(await decide("codex", patch(cwd, two), policy), "deny");
   });
 
+  void it("reads a path holding a line separator", async () => {
+    const { cwd, policy } = await workspace({
+      defaultMode: "autonomous",
+      rules: [deny("Write", "/etc/*")],
+    });
+    const two = "*** Add File: a.ts\n+x\n*** Add File: /etc/a\rb\n+x";
+    assert.equal(await decide("codex", patch(cwd, two), policy), "deny");
+  });
+
   void it("is held to a deny naming apply_patch", async () => {
     const { cwd, policy } = await workspace({
       defaultMode: "autonomous",
@@ -167,6 +176,18 @@ void describe("a harness's own tool names", () => {
       assert.equal(await decide("antigravity", call, policy), "deny");
     });
   }
+
+  void it("applies a patterned rule naming the harness's own tool", async () => {
+    const { cwd, policy } = await workspace({
+      defaultMode: "autonomous",
+      rules: [deny("run_command", "sudo:*")],
+    });
+    const call = {
+      toolCall: { name: "run_command", args: { CommandLine: "sudo ls" } },
+      workspacePaths: [cwd],
+    };
+    assert.equal(await decide("antigravity", call, policy), "deny");
+  });
 
   for (const [mode, rules, expected] of [
     ["autonomous", [deny("Monitor")], "deny"],
