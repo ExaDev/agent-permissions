@@ -33,7 +33,7 @@ Create `.agents/permissions.json` in your project root:
 }
 ```
 
-Every rule has a `tool`, an optional `pattern`, a `tier` (deny/ask/allow), and optional `when` conditions. Evaluation is deny-first: all deny rules are checked, then ask, then allow. Falls back to `defaultMode` when no rule matches.
+Every rule has a `tool`, an optional `pattern`, a `tier` (deny/ask/allow), an optional `reason` shown to the model, and optional `when` conditions. Evaluation is deny-first: all deny rules are checked, then ask, then allow. Falls back to `defaultMode` when no rule matches.
 
 **Zero-translation migration:** `jq '.permissions' .claude/settings.json > .agents/permissions.json` still works. The schema accepts Claude Code's `permissions.allow/deny/ask` arrays and the loader normalises them into rules.
 
@@ -131,6 +131,7 @@ interface AgentPermissionPolicy {
   rules?: Array<{
     tool: string; // e.g. "Bash", "Read", "mcp__github__*"
     pattern?: string; // absent = match any input for this tool
+    reason?: string; // shown to the model when the rule refuses or asks
     tier: "allow" | "deny" | "ask";
     when?: { cwd?: string; branch?: string }; // AND logic
   }>;
@@ -263,5 +264,6 @@ The Zod schema in `src/schema.ts` is the single source of truth. The compiled JS
 - [docs/api.md](docs/api.md): library exports, evaluator, policy loader, watching policy files; read when embedding the package.
 - [docs/agent-compatibility.md](docs/agent-compatibility.md): per-agent codec behaviour and refusals; read before changing or relying on a codec.
 - [docs/mcp.md](docs/mcp.md): the sync daemon and the permission-prompt tool.
+- [docs/hook.md](docs/hook.md): the pre-tool-call hook for Claude Code, Codex and Antigravity; read before registering it.
 - [docs/cli.md](docs/cli.md): every command and flag.
 - [CONTRIBUTING.md](CONTRIBUTING.md): the commit and release loop.

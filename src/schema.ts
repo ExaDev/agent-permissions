@@ -237,6 +237,12 @@ export const Rule = z
       description: "Permission tier to apply when this rule matches.",
     }),
 
+    /** Why the rule exists and what to do instead, shown to the model when the rule refuses or asks. */
+    reason: z.string().min(1).optional().meta({
+      description:
+        "Why the rule exists and what to do instead. Shown to the model when the rule refuses or asks about a call.",
+    }),
+
     /**
      * On an ask rule: who may resolve the request. Holding the permission does not make an actor an
      * approver; only being named here does.

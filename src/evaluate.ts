@@ -38,6 +38,7 @@ import type { ExpressionNode, PredicateNode } from "trilean/tree";
 
 import { evaluatePredicateCondition, parsePredicate } from "./predicate.ts";
 import { normaliseRemote } from "./remote.ts";
+import { restrictionCommands } from "./restriction.ts";
 import { splitShellCommand } from "./shell.ts";
 import type { Rule, RuleCondition } from "./schema.ts";
 
@@ -587,6 +588,20 @@ export function compile(policy: PermissionPolicy): CompiledPolicy {
       .sort((a, b) => Number(b.hidden === true) - Number(a.hidden === true))
       .map((rule) => new CompiledRule(rule, layerOf(rule))),
   );
+  // The tiers a loosely read command may match: it can restrict a call and never grant one.
+  const restrictive = TIERS.map((tier, index) =>
+    tier === "allow" ? [] : (tiers[index] ?? []),
+  );
+  // Against a whole shell line, a deny or ask whose pattern has text after a `*` and names no separator is left to the commands: it is written for one command, and the `*` would otherwise reach across them (`*rm* /` in `ls ~/Mearman; df /`, `sudo *rm*` in `sudo ls; npm run format`).
+  const lineTiers = TIERS.map((tier, index) =>
+    (tiers[index] ?? []).filter(
+      ({ rule }) =>
+        tier === "allow" ||
+        rule.pattern === undefined ||
+        /[;&|\n]/.test(rule.pattern) ||
+        !/\*[^*]/.test(rule.pattern),
+    ),
+  );
   // A ceiling bounds the allow rules of the layers after it, but only if it allows something itself.
   const allowRules = tiers[TIERS.indexOf("allow")] ?? [];
   const ceilings = layers.flatMap((layer, index) => {
@@ -610,26 +625,35 @@ export function compile(policy: PermissionPolicy): CompiledPolicy {
     (rule) => new CompiledRule(rule),
   );
 
+  /** The refusal of a subagent's call that no agent may delegate. */
+  const barredStep = (
+    toolName: string,
+    command: string,
+    ctx: EvaluationContext,
+  ): DecisionStep | undefined => {
+    if ((ctx.depth ?? 0) === 0) return undefined;
+    const barred = nonDelegable.find(
+      (compiled) =>
+        compiled.matchesTool(toolName) && compiled.matchesInput(command),
+    );
+    if (barred === undefined) return undefined;
+    return {
+      command,
+      decision: "deny",
+      reason: "delegation",
+      rule: barred.rule,
+    };
+  };
+
   const judge = (
     toolName: string,
     command: string,
     ctx: EvaluationContext,
+    among: typeof tiers = tiers,
   ): DecisionStep => {
-    if ((ctx.depth ?? 0) > 0) {
-      const barred = nonDelegable.find(
-        (compiled) =>
-          compiled.matchesTool(toolName) && compiled.matchesInput(command),
-      );
-      if (barred !== undefined) {
-        return {
-          command,
-          decision: "deny",
-          reason: "delegation",
-          rule: barred.rule,
-        };
-      }
-    }
-    const match = matchRules(tiers, toolName, command, ctx, withinCeilings);
+    const barred = barredStep(toolName, command, ctx);
+    if (barred !== undefined) return barred;
+    const match = matchRules(among, toolName, command, ctx, withinCeilings);
     if (match === undefined) {
       return { command, decision: fallback, reason: "default" };
     }
@@ -656,20 +680,19 @@ export function compile(policy: PermissionPolicy): CompiledPolicy {
         steps: [{ command: input, decision: "deny", reason: "delegation" }],
       };
     }
-    const whole = judge(toolName, input, ctx);
     if (!isShellTool(toolName)) {
-      return { decision: whole.decision, steps: [whole] };
+      const step = judge(toolName, input, ctx);
+      return { decision: step.decision, steps: [step] };
     }
+    const whole = judge(toolName, input, ctx, lineTiers);
 
     const commands = splitShellCommand(input);
     if (commands === undefined) {
-      if (whole.reason === "rule" && whole.decision === "allow") {
-        return {
-          decision: "ask",
-          steps: [{ ...whole, decision: "ask", reason: "unsplittable" }],
-        };
-      }
-      return { decision: whole.decision, steps: [whole] };
+      const base: DecisionStep =
+        whole.reason === "rule" && whole.decision === "allow"
+          ? { ...whole, decision: "ask", reason: "unsplittable" }
+          : whole;
+      return withRestrictions(toolName, input, ctx, [base]);
     }
 
     // A rule written against the whole line can restrict it, but only the commands can grant it.
@@ -680,7 +703,44 @@ export function compile(policy: PermissionPolicy): CompiledPolicy {
     ) {
       steps.push(whole);
     }
-    if (steps.length === 0) return { decision: whole.decision, steps: [whole] };
+    if (steps.length === 0) steps.push(whole);
+    return withRestrictions(toolName, input, ctx, steps);
+  };
+
+  /** Adds the `deny` and `ask` rules that match a command of the line in its plain form and have not already decided a step. */
+  const withRestrictions = (
+    toolName: string,
+    input: string,
+    ctx: EvaluationContext,
+    steps: DecisionStep[],
+  ): { decision: PermissionDecision; steps: DecisionStep[] } => {
+    for (const command of restrictionCommands(input)) {
+      const barred = barredStep(toolName, command, ctx);
+      if (barred !== undefined) {
+        if (!steps.some((step) => step.rule === barred.rule))
+          steps.push(barred);
+        continue;
+      }
+      const match = matchRules(
+        restrictive,
+        toolName,
+        command,
+        ctx,
+        withinCeilings,
+      );
+      if (match === undefined) continue;
+      if (steps.some((step) => step.rule === match.rule)) continue;
+      const layer = policy.provenance?.get(match.rule);
+      steps.push({
+        command,
+        decision: match.tier,
+        reason: "rule",
+        rule: match.rule,
+        ...(layer === undefined ? {} : { layer }),
+        ...(match.rule.hidden === true ? { hidden: true as const } : {}),
+        ...approversFor(match, ctx),
+      });
+    }
     return { decision: strictest(steps.map((step) => step.decision)), steps };
   };
 
@@ -1069,7 +1129,12 @@ export function deduplicateRules(rules: Rule[]): Rule[] {
     const existing = map.get(key);
     if (existing === undefined) {
       map.set(key, rule);
-    } else if (TIER_RANK[rule.tier] > TIER_RANK[existing.tier]) {
+    } else if (
+      TIER_RANK[rule.tier] > TIER_RANK[existing.tier] ||
+      (rule.tier === existing.tier &&
+        existing.reason === undefined &&
+        rule.reason !== undefined)
+    ) {
       map.set(key, rule);
     }
   }

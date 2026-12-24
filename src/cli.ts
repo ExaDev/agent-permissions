@@ -28,6 +28,7 @@ import { agentId } from "./compat/codecs.ts";
 import { isAgentId } from "./guards.ts";
 import { ruleToString, stepSource, type DecisionStep } from "./evaluate.ts";
 import { confine, type OutsideBehaviour } from "./confine.ts";
+import { HARNESSES, hookRefusal, runHook, type HookOptions } from "./hook.ts";
 import { sync } from "./sync.ts";
 import {
   AGENT_FILES,
@@ -684,6 +685,7 @@ Usage:
   agent-perms suggest --transcript <file> [--policy-file <spec>] [--min-count <n>]
   agent-perms confine --root <dir> [--root <dir>] [--output <file>]
   agent-perms sync
+  agent-perms hook --harness <claude|codex|antigravity> --policy <file> [--project]
 
 Specs: agent name, config file path, or "-" for stdin/stdout.
 
@@ -702,8 +704,15 @@ Commands:
   replay    Count what a policy decides for each call in a session transcript
   suggest   Propose allow rules for calls a session transcript approved repeatedly
   confine   Generate rules that confine Read, Edit and Write to directories
+  hook      Answer a harness's pre-tool-call hook from stdin
   sync      Detect, merge, and write agent configs (bidirectional)
   mcp       Serve the MCP sync daemon on stdio
+
+Hook flags:
+  --harness <name>                   claude, codex or antigravity (required)
+  --policy <file>                    A policy file that enforces (required, repeatable, outermost first)
+  --project                          Also apply the policy files found from the call's directory; they only tighten
+  --actor <name>, --role <name>      Who is making the calls and the roles they hold (--role repeats)
 
 Convert flags:
   -f, --from, --input, --in <spec>   Source (format, file, or "-" for stdin)
@@ -794,6 +803,44 @@ async function mcpCommand(args: string[]): Promise<void> {
   );
 }
 
+/** Answer a harness's pre-tool-call hook from stdin. A call that cannot be judged is refused in the answer, so the exit status stays 0. */
+async function hookCommand(args: string[]): Promise<void> {
+  const flag = args.indexOf("--harness");
+  const harness = HARNESSES.find((name) => name === args[flag + 1]);
+  if (flag === -1 || harness === undefined) {
+    // Exit 2 is the status each harness reads as a refusal when there is no answer to print.
+    process.stderr.write(
+      `agent-perms hook needs --harness ${HARNESSES.join(" | ")}\n`,
+    );
+    process.exit(2);
+  }
+  let output: string;
+  try {
+    const { values } = parseArgs({
+      args,
+      options: {
+        harness: { type: "string" },
+        policy: { type: "string", multiple: true },
+        project: { type: "boolean" },
+        actor: { type: "string" },
+        role: { type: "string", multiple: true },
+      },
+      strict: true,
+    });
+    const options: HookOptions = {
+      harness,
+      policyFiles: values.policy ?? [],
+      project: values.project === true,
+    };
+    if (values.actor !== undefined) options.actor = values.actor;
+    if (values.role !== undefined) options.roles = values.role;
+    output = await runHook(await readInput(undefined), options);
+  } catch (e) {
+    output = hookRefusal(harness, e instanceof Error ? e.message : String(e));
+  }
+  if (output !== "") process.stdout.write(`${output}\n`);
+}
+
 async function main(): Promise<void> {
   // If invoked as agent-perms-mcp, route directly to MCP server
   const binName = process.argv[1]?.split("/").pop() ?? "";
@@ -829,6 +876,9 @@ async function main(): Promise<void> {
       break;
     case "mcp":
       await mcpCommand(args.slice(1));
+      break;
+    case "hook":
+      await hookCommand(args.slice(1));
       break;
     case "--help":
     case "-h":

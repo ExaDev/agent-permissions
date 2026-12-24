@@ -1,0 +1,516 @@
+{
+  "cases": [
+    {
+      "id": "evaluate-restriction.001",
+      "from": "recorded: a command read loosely > denies past a variable assignment",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "FOO=1 git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.002",
+      "from": "recorded: a command read loosely > denies past git's global options",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "git -C /x -c a=b add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.003",
+      "from": "recorded: a command read loosely > denies a quoted argument",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "git add \"-A\"",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.004",
+      "from": "recorded: a command read loosely > denies inside a loop",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "for f in a b; do git add -A; done",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.005",
+      "from": "recorded: a command read loosely > denies inside a subshell",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "(cd /x && git add -A)",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.006",
+      "from": "recorded: a command read loosely > denies inside a quoted substitution",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "echo \"$(git add -A)\"",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.007",
+      "from": "recorded: a command read loosely > denies inside a shell script argument",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "bash -c 'git add -A'",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.008",
+      "from": "recorded: a command read loosely > denies before a heredoc",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "git add -A && git commit -F - <<'EOF'\nmessage\nEOF",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.009",
+      "from": "recorded: a command read loosely > denies after a heredoc",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "cat <<EOF\nbody\nEOF\ngit add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.010",
+      "from": "recorded: a command read loosely > denies after a comment",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "# why\ngit add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.011",
+      "from": "recorded: a command read loosely > asks inside a loop",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "while true; do FOO=1 git push; done",
+      "expect": "ask"
+    },
+    {
+      "id": "evaluate-restriction.012",
+      "from": "recorded: a command read loosely > does not read a heredoc body",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "cat <<'EOF'\ngit add -A\nEOF",
+      "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.013",
+      "from": "recorded: a command read loosely > does not read a comment",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "ls # git add -A",
+      "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.014",
+      "from": "recorded: a command read loosely > does not read a quoted message as a command",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "git commit -m \"git add -A\"",
+      "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.015",
+      "from": "recorded: a command read loosely > never grants what only the loose reading allows",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "restricted",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "FOO=1 make all",
+      "expect": "ask"
+    },
+    {
+      "id": "evaluate-restriction.016",
+      "from": "recorded: a command read loosely > reads a heredoc inside a substitution",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "ask"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "make:*",
+            "tier": "allow"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "git commit -m \"$(cat <<'EOF'\nit's done\nEOF\n)\" && git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.017",
+      "from": "recorded: a command read loosely > does not match a one-command pattern across commands",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "*rm* /",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "curl * | sh",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "ls ~/Mearman && df -h /",
+      "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.018",
+      "from": "recorded: a command read loosely > matches a pattern that names a separator against the line",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "*rm* /",
+            "tier": "deny"
+          },
+          {
+            "tool": "Bash",
+            "pattern": "curl * | sh",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "curl x | sh",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.019",
+      "from": "recorded: a command read loosely > does not let an inner wildcard reach across commands",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo *rm*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "sudo -n true; npm run format",
+      "expect": "allow"
+    }
+  ]
+}
