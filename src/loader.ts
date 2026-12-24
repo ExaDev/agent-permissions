@@ -330,7 +330,16 @@ export function mergeLayerPolicies(
     if (layer.ceiling === true) ceilingAbove = true;
   }
 
-  const rules = deduplicateRules(allRules);
+  // A ceiling's allow rules bound later layers even when a later layer repeats one at a stricter tier or with a reason, so deduplication must not take any of them away. Deny and ask are tried first, so keeping them grants nothing.
+  const kept = new Set(deduplicateRules(allRules));
+  const ceilingSources = new Set(
+    layers.filter((layer) => layer.ceiling === true).map((l) => l.source),
+  );
+  const rules = allRules.filter(
+    (rule) =>
+      kept.has(rule) ||
+      (rule.tier === "allow" && ceilingSources.has(provenance.get(rule) ?? "")),
+  );
   const delegation = delegationLimits(
     ...layers.map((layer) => layer.policy.delegation),
   );

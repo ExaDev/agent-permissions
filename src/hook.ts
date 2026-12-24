@@ -6,7 +6,7 @@
 
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { promisify } from "node:util";
 import * as z from "zod";
 
@@ -24,6 +24,7 @@ import {
 import {
   describeEvaluation,
   evaluateToolCall,
+  isRuled,
   type ToolCall,
   type ToolCallEvaluation,
 } from "./tool-call.ts";
@@ -60,14 +61,16 @@ const AntigravityPayload = z.object({
   workspacePaths: z.array(z.string()).optional(),
 });
 
-/** Antigravity's tools that do what a tool a policy names does: that tool's name, and the field to read in place of Antigravity's argument. */
+/** Antigravity's tools that do what a tool a policy names does: that tool's name, and the field to read in place of Antigravity's argument. The second half are the names its earlier releases used. */
 const ANTIGRAVITY_TOOLS: Readonly<
   Record<string, { tool: string; field: string; argument: string }>
 > = {
   run_command: { tool: "Bash", field: "command", argument: "CommandLine" },
-  view_file: { tool: "Read", field: "file_path", argument: "AbsolutePath" },
+  read_file: { tool: "Read", field: "file_path", argument: "Path" },
   write_file: { tool: "Write", field: "file_path", argument: "Path" },
   edit_file: { tool: "Edit", field: "file_path", argument: "Path" },
+  search_web: { tool: "WebSearch", field: "query", argument: "query" },
+  view_file: { tool: "Read", field: "file_path", argument: "AbsolutePath" },
   write_to_file: { tool: "Write", field: "file_path", argument: "TargetFile" },
   replace_file_content: {
     tool: "Edit",
@@ -80,31 +83,74 @@ const ANTIGRAVITY_TOOLS: Readonly<
     argument: "TargetFile",
   },
   read_url_content: { tool: "WebFetch", field: "url", argument: "Url" },
-  search_web: { tool: "WebSearch", field: "query", argument: "query" },
 };
+
+/** The names a policy may use for an Antigravity MCP call. A lazy call names the server and tool; an eager one joins them with `_`, which either may also contain, so every split is tried. */
+function mcpNames(
+  name: string,
+  args: Readonly<Record<string, unknown>>,
+): string[] {
+  if (name === "call_mcp_tool") {
+    const { ServerName: server, ToolName: tool } = args;
+    if (typeof server !== "string" || typeof tool !== "string") {
+      throw new Error("the call_mcp_tool call names no server and tool");
+    }
+    return [`mcp__${server}__${tool}`];
+  }
+  if (!name.startsWith("mcp_") || name.startsWith("mcp__")) return [];
+  const parts = name.slice("mcp_".length).split("_");
+  return parts
+    .slice(1)
+    .map(
+      (_, at) =>
+        `mcp__${parts.slice(0, at + 1).join("_")}__${parts.slice(at + 1).join("_")}`,
+    );
+}
 
 /** The calls one hook payload stands for, and where they run. */
 interface PayloadCalls {
-  calls: ToolCall[];
+  /** One group for each thing the call does: within a group, the readings of one action. */
+  calls: ToolCall[][];
   cwd: string;
   depth?: number;
 }
 
-const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;
+const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/;
 
 /** The writes a Codex `apply_patch` call makes: each file it names, judged both as `Edit` and as `Write`. */
-function patchCalls(input: Readonly<Record<string, unknown>>): ToolCall[] {
+function patchCalls(input: Readonly<Record<string, unknown>>): ToolCall[][] {
   const patch = input.command;
+  // Codex trims a line before reading it as a header.
   const files =
     typeof patch === "string"
-      ? [...patch.matchAll(PATCH_FILE)].map((match) => match[1]?.trim())
+      ? patch
+          .split("\n")
+          .flatMap((line) => PATCH_FILE.exec(line.trim())?.[1]?.trim() ?? [])
       : [];
   if (files.length === 0) {
     throw new Error("the apply_patch call names no file");
   }
-  return files.flatMap((file) =>
-    ["Edit", "Write"].map((name) => ({ name, input: { file_path: file } })),
+  return files.map((file) =>
+    ["Edit", "Write"].map((name) => ({
+      name,
+      input: { file_path: file },
+      restrictedAs: ["apply_patch"],
+    })),
   );
+}
+
+function antigravityCall(
+  name: string,
+  args: Readonly<Record<string, unknown>>,
+): ToolCall {
+  const known = ANTIGRAVITY_TOOLS[name];
+  return known === undefined
+    ? { name, input: args, restrictedAs: mcpNames(name, args) }
+    : {
+        name: known.tool,
+        input: { [known.field]: args[known.argument] },
+        restrictedAs: [name],
+      };
 }
 
 function readPayload(harness: Harness, raw: unknown): PayloadCalls {
@@ -114,17 +160,9 @@ function readPayload(harness: Harness, raw: unknown): PayloadCalls {
     if (root === undefined) {
       throw new Error("the payload names no working directory");
     }
-    const known = ANTIGRAVITY_TOOLS[toolCall.name];
     return {
       cwd: root,
-      calls: [
-        known === undefined
-          ? { name: toolCall.name, input: toolCall.args }
-          : {
-              name: known.tool,
-              input: { [known.field]: toolCall.args[known.argument] },
-            },
-      ],
+      calls: [[antigravityCall(toolCall.name, toolCall.args)]],
     };
   }
 
@@ -132,7 +170,7 @@ function readPayload(harness: Harness, raw: unknown): PayloadCalls {
   const calls =
     harness === "codex" && payload.tool_name === "apply_patch"
       ? patchCalls(payload.tool_input)
-      : [{ name: payload.tool_name, input: payload.tool_input }];
+      : [[{ name: payload.tool_name, input: payload.tool_input }]];
   // Claude Code names the subagent a call comes from but not how deep it is nested, so a subagent's call is judged at depth 1, the least it can be. Codex says neither.
   return {
     calls,
@@ -143,29 +181,49 @@ function readPayload(harness: Harness, raw: unknown): PayloadCalls {
   };
 }
 
-/** The policy in force for a call made from `cwd`. */
-async function hookPolicy(
+/** The policies in force for a call made from `cwd`: the user's, then what the project adds to it. */
+async function hookPolicies(
   options: HookOptions,
   cwd: string,
-): Promise<PermissionPolicy> {
+): Promise<PermissionPolicy[]> {
   if (options.policyFiles.length === 0) {
     throw new Error("no policy file was given");
   }
-  const files = options.policyFiles.map((file) => resolve(cwd, file));
   const layers: PolicyLayer[] = [];
-  for (const source of files) {
+  for (const source of options.policyFiles) {
+    // A relative path would be read from the call's directory, whose contents someone else may control.
+    if (!isAbsolute(source)) {
+      throw new Error(`the policy file ${source} is not an absolute path`);
+    }
     const parsed = parseJson(await readFile(source, "utf-8"), source);
     if (!parsed.ok) throw new Error(parsed.error);
     const policy = validatePolicy(parsed.value);
     if (!policy.ok) throw new Error(`${source} is not a valid policy`);
-    // A ceiling keeps the layers after it from loosening the default mode, or widening what it allows.
-    layers.push({ source, policy: policy.value, ceiling: true });
+    layers.push({
+      source,
+      policy: policy.value,
+      ceiling: policy.value.ceiling ?? false,
+    });
   }
-  if (options.project === true) {
-    const project = await loadPolicyLayers({ cwd });
-    layers.push(...project.filter((layer) => !files.includes(layer.source)));
-  }
-  return mergeLayerPolicies(layers);
+  const user = mergeLayerPolicies(layers);
+  if (options.project !== true) return [user];
+
+  const given = new Set(options.policyFiles.map((file) => resolve(file)));
+  const found = await loadPolicyLayers({ cwd });
+  const project = mergeLayerPolicies(
+    found.filter((layer) => !given.has(layer.source)),
+  );
+  // Judged apart from the user's policy and only for what it restricts, so nothing in it can loosen that policy.
+  return [
+    user,
+    {
+      defaultMode: "autonomous",
+      rules: (project.rules ?? []).filter((rule) => rule.tier !== "allow"),
+      ...(project.delegation === undefined
+        ? {}
+        : { delegation: project.delegation }),
+    },
+  ];
 }
 
 /** What `git` prints for `args` in `cwd`, or `undefined` when it has nothing to say. */
@@ -182,19 +240,19 @@ async function git(cwd: string, args: string[]): Promise<string | undefined> {
 
 async function hookContext(
   options: HookOptions,
-  policy: PermissionPolicy,
+  policies: readonly PermissionPolicy[],
   { cwd, depth }: PayloadCalls,
 ): Promise<EvaluationContext> {
   // Git is asked only when a rule could read the answer, as every call pays for it.
-  const conditional = policy.rules?.some((rule) => rule.when !== undefined);
-  const branch =
-    conditional === true
-      ? await git(cwd, ["symbolic-ref", "--short", "HEAD"])
-      : undefined;
-  const remote =
-    conditional === true
-      ? await git(cwd, ["remote", "get-url", "origin"])
-      : undefined;
+  const conditional = policies.some((policy) =>
+    policy.rules?.some((rule) => rule.when !== undefined),
+  );
+  const branch = conditional
+    ? await git(cwd, ["symbolic-ref", "--short", "HEAD"])
+    : undefined;
+  const remote = conditional
+    ? await git(cwd, ["remote", "get-url", "origin"])
+    : undefined;
   return {
     cwd,
     env: process.env,
@@ -208,20 +266,21 @@ async function hookContext(
 
 const STRICTNESS = { deny: 2, ask: 1, allow: 0 } as const;
 
-/** The strictest of the evaluations a rule decided, or of all of them when no rule matched any. */
-function strictestOf(
+/** The strictest of `evaluations`. */
+function strictest(
   evaluations: readonly ToolCallEvaluation[],
 ): ToolCallEvaluation {
-  const ruled = evaluations.filter(
-    (evaluation) =>
-      evaluation.unreadable !== undefined ||
-      evaluation.explanation.steps.some((step) => step.reason !== "default"),
+  return evaluations.reduce((worst, next) =>
+    STRICTNESS[next.decision] > STRICTNESS[worst.decision] ? next : worst,
   );
-  return (ruled.length > 0 ? ruled : evaluations).reduce((strictest, next) =>
-    STRICTNESS[next.decision] > STRICTNESS[strictest.decision]
-      ? next
-      : strictest,
-  );
+}
+
+/** The strictest of the readings of one action that a rule decided, or of all of them when no rule matched any. */
+function strictestOf(
+  readings: readonly ToolCallEvaluation[],
+): ToolCallEvaluation {
+  const ruled = readings.filter(isRuled);
+  return strictest(ruled.length > 0 ? ruled : readings);
 }
 
 /** The hook's answer in the harness's own shape. */
@@ -268,14 +327,28 @@ export async function runHook(
     const parsed = parseJson(payload, "the hook payload");
     if (!parsed.ok) return hookRefusal(options.harness, parsed.error);
     const request = readPayload(options.harness, parsed.value);
-    const policy = await hookPolicy(options, request.cwd);
-    const context = await hookContext(options, policy, request);
-    const compiled = compile(policy);
-    const worst = strictestOf(
-      request.calls.map((call) =>
-        evaluateToolCall(compiled, call, request.cwd, context),
-      ),
+    const [user, project] = await hookPolicies(options, request.cwd);
+    if (user === undefined) throw new Error("no policy was loaded");
+    const context = await hookContext(
+      options,
+      project === undefined ? [user] : [user, project],
+      request,
     );
+    const judge = (policy: PermissionPolicy): ToolCallEvaluation[] => {
+      const compiled = compile(policy);
+      return request.calls.map((readings) =>
+        strictestOf(
+          readings.map((call) =>
+            evaluateToolCall(compiled, call, request.cwd, context),
+          ),
+        ),
+      );
+    };
+    // Each thing the call does is judged in full, default mode included, so one allowed file cannot speak for another.
+    const worst = strictest([
+      ...judge(user),
+      ...(project === undefined ? [] : judge(project)),
+    ]);
     if (worst.decision === "allow") return "";
     const verb = worst.decision === "deny" ? "denied" : "asks about";
     return answer(

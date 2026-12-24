@@ -36,6 +36,7 @@ import {
 import { definite, indeterminate, type Evaluation } from "trilean/evaluation";
 import type { ExpressionNode, PredicateNode } from "trilean/tree";
 
+import { linearMatcher } from "./linear-match.ts";
 import { evaluatePredicateCondition, parsePredicate } from "./predicate.ts";
 import { normaliseRemote } from "./remote.ts";
 import { restrictionCommands } from "./restriction.ts";
@@ -197,15 +198,6 @@ function compiledPattern(node: PredicateNode): string {
 }
 
 /**
- * Compile a builder node to a `RegExp`.
- *
- * No flags: trilean compiles "any character" as `[\s\S]*` rather than `.*` precisely so the string behaves the same however a consumer compiles it, with or without the `s` flag.
- */
-function compiledRegex(node: PredicateNode): RegExp {
-  return new RegExp(compiledPattern(node));
-}
-
-/**
  * Parse a pattern string as rule content (from `Rule.pattern`). Determines rule type from the
  * content.
  */
@@ -246,14 +238,16 @@ function compilePattern(pattern: string): (input: string) => boolean {
     case "exact":
       return (input) => parsed.content === input;
     case "prefix": {
-      const regex = compiledRegex(prefixPattern(SUBJECT, parsed.prefix));
-      return (input) => regex.test(input);
+      return linearMatcher(
+        compiledPattern(prefixPattern(SUBJECT, parsed.prefix)),
+      );
     }
     case "wildcard": {
       // Claude Code compatible: `*` matches any run of characters, `\*` and `\\` are literal, and a
       // trailing ` *` also matches the bare command. The dialect is trilean's `wildcardPattern`.
-      const regex = compiledRegex(wildcardPattern(SUBJECT, parsed.pattern));
-      return (input) => regex.test(input);
+      return linearMatcher(
+        compiledPattern(wildcardPattern(SUBJECT, parsed.pattern)),
+      );
     }
   }
 }
@@ -439,7 +433,9 @@ function compileGlobPath(pattern: string): (text: string) => boolean {
   if (!pattern.includes("*") && !pattern.includes("?")) {
     return (text) => pattern === text;
   }
-  const regex = compiledRegex(hierarchicalGlobPattern(SUBJECT, pattern));
+  const regex = new RegExp(
+    compiledPattern(hierarchicalGlobPattern(SUBJECT, pattern)),
+  );
   return (text) => pattern === text || regex.test(text);
 }
 
@@ -592,14 +588,14 @@ export function compile(policy: PermissionPolicy): CompiledPolicy {
   const restrictive = TIERS.map((tier, index) =>
     tier === "allow" ? [] : (tiers[index] ?? []),
   );
-  // Against a whole shell line, a deny or ask whose pattern has text after a `*` and names no separator is left to the commands: it is written for one command, and the `*` would otherwise reach across them (`*rm* /` in `ls ~/Mearman; df /`, `sudo *rm*` in `sudo ls; npm run format`).
+  // Against a whole shell line, a deny or ask whose pattern has a `*` with text on both sides and names no separator is left to the commands: it is written for one command, and the `*` would otherwise reach across them (`*rm* /` in `ls ~/Mearman; df /`, `sudo *rm*` in `sudo ls; npm run format`).
   const lineTiers = TIERS.map((tier, index) =>
     (tiers[index] ?? []).filter(
       ({ rule }) =>
         tier === "allow" ||
         rule.pattern === undefined ||
         /[;&|\n]/.test(rule.pattern) ||
-        !/\*[^*]/.test(rule.pattern),
+        !/[^*]\*+[^*]/.test(rule.pattern),
     ),
   );
   // A ceiling bounds the allow rules of the layers after it, but only if it allows something itself.

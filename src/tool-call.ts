@@ -20,6 +20,8 @@ import {
 export interface ToolCall {
   name: string;
   input: Readonly<Record<string, unknown>>;
+  /** Further names the harness knows the tool by. A deny or ask rule for one of them applies; nothing is allowed by one. */
+  restrictedAs?: readonly string[];
 }
 
 /** How a call was judged. */
@@ -79,24 +81,23 @@ const STRICTNESS: Readonly<Record<PermissionDecision, number>> = {
   allow: 0,
 };
 
-/**
- * Judge a call and return the strictest decision any of its subjects reached. Every command of a `Bash` line is judged. An input that lacks the field its tool is judged by is refused, never allowed. A `Monitor` call that runs a command is judged as `Bash`.
- *
- * Pass a compiled policy to judge many calls without compiling it again.
- */
-export function evaluateToolCall(
-  policy: PermissionPolicy | CompiledPolicy,
-  call: ToolCall,
+/** Whether a rule, or an unreadable input, decided the evaluation, as opposed to the default mode. */
+export function isRuled(evaluation: ToolCallEvaluation): boolean {
+  return (
+    evaluation.unreadable !== undefined ||
+    evaluation.explanation.steps.some((step) => step.reason !== "default")
+  );
+}
+
+/** Judge a call under one tool name. */
+function judgeAs(
+  compiled: CompiledPolicy,
+  toolName: string,
+  input: ToolCall["input"],
   root: string,
-  context: EvaluationContext = {},
+  context: EvaluationContext,
 ): ToolCallEvaluation {
-  const compiled = "explain" in policy ? policy : compile(policy);
-  const toolName =
-    call.name.toLowerCase() === "monitor" &&
-    typeof call.input.command === "string"
-      ? "Bash"
-      : call.name;
-  const subjects = toolSubjects(toolName, call.input, root);
+  const subjects = toolSubjects(toolName, input, root);
   if (subjects === undefined) {
     const field = SUBJECT_FIELDS[toolName.toLowerCase()]?.field;
     return {
@@ -131,6 +132,44 @@ export function evaluateToolCall(
     explanation,
     hidden: explanation.hidden,
   };
+}
+
+/**
+ * Judge a call and return the strictest decision any of its subjects reached. Every command of a `Bash` line is judged. An input that lacks the field its tool is judged by is refused, never allowed. A `Monitor` call that runs a command is judged as `Bash`; a rule naming `Monitor` restricts it too, and allows it where no `Bash` rule matched.
+ *
+ * Pass a compiled policy to judge many calls without compiling it again.
+ */
+export function evaluateToolCall(
+  policy: PermissionPolicy | CompiledPolicy,
+  call: ToolCall,
+  root: string,
+  context: EvaluationContext = {},
+): ToolCallEvaluation {
+  const compiled = "explain" in policy ? policy : compile(policy);
+  const monitored =
+    call.name.toLowerCase() === "monitor" &&
+    typeof call.input.command === "string";
+  let judged = judgeAs(
+    compiled,
+    monitored ? "Bash" : call.name,
+    call.input,
+    root,
+    context,
+  );
+  const names = [
+    ...(monitored ? [call.name] : []),
+    ...(call.restrictedAs ?? []),
+  ];
+  for (const name of names) {
+    // Judged by the name alone where the tool it stands for reads the input.
+    const other = judgeAs(compiled, name, call.input, root, context);
+    if (!isRuled(other) || other.unreadable !== undefined) continue;
+    const allows = monitored && name === call.name && !isRuled(judged);
+    if (allows || STRICTNESS[other.decision] > STRICTNESS[judged.decision]) {
+      judged = { ...other, hidden: judged.hidden || other.hidden };
+    }
+  }
+  return judged;
 }
 
 /** Why a call was not allowed, for the model: each deciding command, the rule behind it and that rule's `reason`. */

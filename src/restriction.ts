@@ -19,7 +19,12 @@ const LEADING_WORDS: ReadonlySet<string> = new Set([
   "command",
   "builtin",
   "env",
+  "exec",
+  "coproc",
 ]);
+
+/** A redirection, with the file it names unless that is the next word. */
+const REDIRECTION = /^\d*(?:<<<|>>|>\||<>|[<>]&?|&>>?)(.*)$/;
 
 /** Git's global options that take the next word as their value. */
 const GIT_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set([
@@ -39,27 +44,37 @@ const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=/;
  * Each command of `line` in its plain form: quotes removed, leading keywords and variable assignments dropped, and git's global options dropped. Commands inside substitutions and `sh -c` scripts are included; heredoc bodies and comments are not.
  */
 export function restrictionCommands(line: string): string[] {
-  const commands: string[] = [];
-  for (const words of simpleCommands(line)) {
+  const { commands: simple, scripts } = simpleCommands(line);
+  const commands: string[] = scripts.flatMap(restrictionCommands);
+  for (const all of simple) {
+    const words = withoutRedirections(all);
     let start = 0;
     while (start < words.length) {
       const word = words[start] ?? "";
-      if (!LEADING_WORDS.has(word) && !ASSIGNMENT.test(word)) break;
-      start += 1;
+      if (word === "function") start += 2;
+      else if (LEADING_WORDS.has(word) || ASSIGNMENT.test(word)) start += 1;
+      // The options of a leading word, as in `env -i` and `time -p`.
+      else if (start > 0 && word.startsWith("-")) start += 1;
+      else break;
     }
     const rest = words.slice(start);
     const program = rest[0];
     if (program === undefined) continue;
+    const name = program.slice(program.lastIndexOf("/") + 1);
 
-    if (SHELLS.has(program.slice(program.lastIndexOf("/") + 1))) {
+    if (SHELLS.has(name)) {
       const flag = rest.findIndex((word) => /^-[a-z]*c[a-z]*$/.test(word));
-      const script = flag === -1 ? undefined : rest[flag + 1];
+      const after = flag === -1 ? [] : rest.slice(flag + 1);
+      const script = after.find((word) => !word.startsWith("-"));
       if (script !== undefined) {
         commands.push(...restrictionCommands(script));
       }
     }
+    if (program === "eval") {
+      commands.push(...restrictionCommands(rest.slice(1).join(" ")));
+    }
 
-    if (program === "git") {
+    if (name === "git") {
       let index = 1;
       while (rest[index]?.startsWith("-") === true) {
         index += GIT_OPTIONS_WITH_VALUE.has(rest[index] ?? "") ? 2 : 1;
@@ -68,15 +83,35 @@ export function restrictionCommands(line: string): string[] {
     } else {
       commands.push(rest.join(" "));
     }
+    // A program named by path is also matched by its bare name.
+    if (name !== program && name !== "git") {
+      commands.push([name, ...rest.slice(1)].join(" "));
+    }
   }
   return commands;
 }
 
+function withoutRedirections(words: readonly string[]): string[] {
+  const kept: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const redirection = REDIRECTION.exec(words[i] ?? "");
+    if (redirection === null) kept.push(words[i] ?? "");
+    else if (redirection[1] === "") i += 1;
+  }
+  return kept;
+}
+
+interface Scanned {
+  commands: string[][];
+  /** The heredoc bodies fed to a shell, which runs them. */
+  scripts: string[];
+}
+
 /** Split a line into simple commands, each a list of words with quoting removed. */
-function simpleCommands(text: string): string[][] {
-  const commands: string[][] = [];
-  scan(text, 0, "", commands);
-  return commands;
+function simpleCommands(text: string): Scanned {
+  const scanned: Scanned = { commands: [], scripts: [] };
+  scan(text, 0, "", scanned);
+  return scanned;
 }
 
 /**
@@ -86,9 +121,16 @@ function scan(
   text: string,
   from: number,
   closer: "" | ")" | "`",
-  commands: string[][],
+  scanned: Scanned,
 ): number {
-  const heredocs: { delimiter: string; stripTabs: boolean }[] = [];
+  const { commands, scripts } = scanned;
+  const heredocs: {
+    delimiter: string;
+    stripTabs: boolean;
+    quoted: boolean;
+    shell: boolean;
+  }[] = [];
+  let arithmetic = 0;
   let words: string[] = [];
   let word: string | undefined;
   let depth = 0;
@@ -109,26 +151,40 @@ function scan(
   /** Read the substitution opening at `i`, if one does. */
   const substitution = (): boolean => {
     if (text.startsWith("$(", i) && !text.startsWith("$((", i)) {
-      i = scan(text, i + 2, ")", commands);
+      i = scan(text, i + 2, ")", scanned);
     } else if (text.charAt(i) === "`" && closer !== "`") {
-      i = scan(text, i + 1, "`", commands);
+      i = scan(text, i + 1, "`", scanned);
     } else {
       return false;
     }
     add("$()");
     return true;
   };
-  /** Skip the bodies of the heredocs opened on the line that just ended at `i`. */
+  /** Pass the bodies of the heredocs opened on the line that just ended at `i`. The shell runs the substitutions of an unquoted one. */
   const skipHeredocs = (): void => {
-    for (const { delimiter, stripTabs } of heredocs.splice(0)) {
+    for (const { delimiter, stripTabs, quoted, shell } of heredocs.splice(0)) {
+      const body: string[] = [];
       while (i < text.length) {
         const found = text.indexOf("\n", i);
         const end = found === -1 ? text.length : found;
         const bodyLine = text.slice(i, end);
-        i = end + 1;
-        if ((stripTabs ? bodyLine.replace(/^\t+/, "") : bodyLine) === delimiter)
+        if (
+          (stripTabs ? bodyLine.replace(/^\t+/, "") : bodyLine) === delimiter
+        ) {
+          i = end + 1;
           break;
+        }
+        body.push(bodyLine);
+        while (!quoted && i < end) {
+          if (text.charAt(i) === "\\") i += 2;
+          else if (!substitution()) i += 1;
+        }
+        // A substitution may have run past the end of its first line.
+        const next = i > end ? text.indexOf("\n", i) : end;
+        i = next === -1 ? text.length : next + 1;
       }
+      if (shell) scripts.push(body.join("\n"));
+      word = undefined;
     }
   };
 
@@ -167,20 +223,32 @@ function scan(
       const found = text.indexOf("\n", i);
       i = found === -1 ? text.length : found;
     } else if (c === "<" && text.charAt(i + 1) === "<") {
-      const opener = /^<<(-?)[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/.exec(
+      const opener = /^<<(-?)[ \t]*(\\?)(['"]?)([^\s'"\\;&|<>()]+)\3/.exec(
         text.slice(i),
       );
-      if (opener === null || text.charAt(i - 1) === "<") {
+      // `<<` inside `((…))` is a shift.
+      if (opener === null || text.charAt(i - 1) === "<" || arithmetic > 0) {
         add("<<");
         i += 2;
       } else {
         endWord();
         heredocs.push({
-          delimiter: opener[3] ?? "",
+          delimiter: opener[4] ?? "",
           stripTabs: opener[1] === "-",
+          quoted: opener[2] !== "" || opener[3] !== "",
+          shell: words.some((w) => SHELLS.has(w.slice(w.lastIndexOf("/") + 1))),
         });
         i += opener[0].length;
       }
+    } else if (c === "$" && text.charAt(i + 1) === "'") {
+      // `$'…'` is a quoted word.
+      i += 1;
+    } else if (c === "(" && word?.endsWith("=") === true) {
+      // An array's elements are data.
+      const found = text.indexOf(")", i);
+      const close = found === -1 ? text.length : found + 1;
+      add(text.slice(i, close));
+      i = close;
     } else if (c === "\n") {
       endCommand();
       i += 1;
@@ -188,6 +256,8 @@ function scan(
     } else if (c === ";" || c === "|" || c === "(" || c === ")") {
       if (c === "(") depth += 1;
       if (c === ")") depth -= 1;
+      if (text.startsWith("((", i)) arithmetic += 1;
+      if (text.startsWith("))", i) && arithmetic > 0) arithmetic -= 1;
       endCommand();
       i += 1;
     } else if (c === "&") {
