@@ -1,3 +1,13 @@
+## [7.3.1](https://github.com/ExaDev/agent-permissions/compare/v7.3.0...v7.3.1) (2026-12-24)
+
+### Bug Fixes
+
+* **evaluate:** keep the commands the loose reading lost ([69d62da](https://github.com/ExaDev/agent-permissions/commit/69d62da2312d8c2dfdc4702b298ff183e7ec87dc))
+
+### Tests
+
+* **build:** keep the machine's git configuration out of the pre-push test ([c4f1ff1](https://github.com/ExaDev/agent-permissions/commit/c4f1ff198aee10d2fdd5cfd28f008ab27e27dbc2))
+
 ## [7.3.0](https://github.com/ExaDev/agent-permissions/compare/v7.2.3...v7.3.0) (2026-12-24)
 
 ### Features
