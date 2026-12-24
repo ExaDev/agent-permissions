@@ -6,6 +6,8 @@ set -eu
 for variable in $(git rev-parse --local-env-vars); do
   unset "$variable"
 done
+# The machine's own git configuration can name hooks that refuse a commit in this repository.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
