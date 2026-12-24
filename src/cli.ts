@@ -806,8 +806,12 @@ async function mcpCommand(args: string[]): Promise<void> {
 /** Answer a harness's pre-tool-call hook from stdin. A call that cannot be judged is refused in the answer, so the exit status stays 0. */
 async function hookCommand(args: string[]): Promise<void> {
   const flag = args.indexOf("--harness");
-  const harness = HARNESSES.find((name) => name === args[flag + 1]);
-  if (flag === -1 || harness === undefined) {
+  const inline = args.find((arg) => arg.startsWith("--harness="));
+  const named =
+    inline?.slice("--harness=".length) ??
+    (flag === -1 ? undefined : args[flag + 1]);
+  const harness = HARNESSES.find((name) => name === named);
+  if (harness === undefined) {
     // Exit 2 is the status each harness reads as a refusal when there is no answer to print.
     process.stderr.write(
       `agent-perms hook needs --harness ${HARNESSES.join(" | ")}\n`,

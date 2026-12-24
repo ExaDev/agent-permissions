@@ -511,6 +511,402 @@
       "tool": "Bash",
       "input": "sudo -n true; npm run format",
       "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.020",
+      "from": "recorded: a command read loosely > denies \"bash <<'EOF'\\ngit add -A\\nEOF\" under *git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "*git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "bash <<'EOF'\ngit add -A\nEOF",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.021",
+      "from": "recorded: a command read loosely > denies \"psql <<'EOF'\\nDROP TABLE users;\\nEOF\" under *DROP TABLE*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "*DROP TABLE*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "psql <<'EOF'\nDROP TABLE users;\nEOF",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.022",
+      "from": "recorded: a command read loosely > denies \"bash <<'EOF'\\ngit add -A\\nEOF\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "bash <<'EOF'\ngit add -A\nEOF",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.023",
+      "from": "recorded: a command read loosely > denies \"cat <<EOF\\n$(git add -A)\\nEOF\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "cat <<EOF\n$(git add -A)\nEOF",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.024",
+      "from": "recorded: a command read loosely > denies \"cat <<EOF-1\\nx\\nEOF-1\\ngit add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "cat <<EOF-1\nx\nEOF-1\ngit add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.025",
+      "from": "recorded: a command read loosely > denies \"echo $((1<<n))\\ngit add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "echo $((1<<n))\ngit add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.026",
+      "from": "recorded: a command read loosely > denies \"(rm -rf \\\"$HOME\\\")\" under rm -rf *",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "rm -rf *",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "(rm -rf \"$HOME\")",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.027",
+      "from": "recorded: a command read loosely > denies \">/dev/null git add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": ">/dev/null git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.028",
+      "from": "recorded: a command read loosely > denies \"git >/dev/null add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "git >/dev/null add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.029",
+      "from": "recorded: a command read loosely > denies \"env -i git add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "env -i git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.030",
+      "from": "recorded: a command read loosely > denies \"command -p git add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "command -p git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.031",
+      "from": "recorded: a command read loosely > denies \"time -p git add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "time -p git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.032",
+      "from": "recorded: a command read loosely > denies \"exec git add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "exec git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.033",
+      "from": "recorded: a command read loosely > denies \"eval 'git add -A'\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "eval 'git add -A'",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.034",
+      "from": "recorded: a command read loosely > denies \"/usr/bin/git add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "/usr/bin/git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.035",
+      "from": "recorded: a command read loosely > denies \"$'git' add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "$'git' add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.036",
+      "from": "recorded: a command read loosely > denies \"bash -c -- 'git add -A'\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "bash -c -- 'git add -A'",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.037",
+      "from": "recorded: a command read loosely > denies \"function f { git add -A; }; f\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "function f { git add -A; }; f",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.038",
+      "from": "recorded: a command read loosely > does not deny \"cat <<\\\\EOF\\ngit push\\nEOF\" under git push:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "cat <<\\EOF\ngit push\nEOF",
+      "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.039",
+      "from": "recorded: a command read loosely > does not deny \"cat <<'END-DOC'\\ngit push\\nEND-DOC\" under git push:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "cat <<'END-DOC'\ngit push\nEND-DOC",
+      "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.040",
+      "from": "recorded: a command read loosely > does not deny \"a=(npm publish)\" under npm publish:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "npm publish:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "a=(npm publish)",
+      "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.041",
+      "from": "recorded: a command read loosely > does not deny \"ls ~/Mearman; df /\" under *rm* /",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "*rm* /",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "ls ~/Mearman; df /",
+      "expect": "allow"
     }
   ]
 }

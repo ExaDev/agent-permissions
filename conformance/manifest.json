@@ -85,7 +85,7 @@
       "skip": []
     },
     "evaluate/evaluate-restriction.json": {
-      "cases": 19,
+      "cases": 41,
       "skip": []
     },
     "evaluate/evaluate-trilean-patterns.json": {
