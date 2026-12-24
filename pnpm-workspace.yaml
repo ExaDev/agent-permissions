@@ -13,5 +13,7 @@ minimumReleaseAgeExclude:
   - zod@4.5.4
 
 overrides:
+  # es-toolkit before 1.53.1 compiles attacker-controlled template options into source (GHSA-mc5p-3gj7-h877); commitlint pulls it in, so the floor is raised here until its range moves past it.
+  es-toolkit@>=1.26.0 <1.53.1: ^1.53.1
   # cross-spawn 7.0.x to 7.1.0 carries command and argument injection advisories on Windows (patched in 7.1.1 and later); eslint, the MCP SDK and the agent SDKs pull it in transitively, so the floor is raised here until their own ranges move past it.
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.2
