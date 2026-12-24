@@ -1,3 +1,13 @@
+## [7.3.0](https://github.com/ExaDev/agent-permissions/compare/v7.2.3...v7.3.0) (2026-12-24)
+
+### Features
+
+* **cli:** answer the pre-tool-call hook of three harnesses from a policy ([a966f8d](https://github.com/ExaDev/agent-permissions/commit/a966f8d6c88040b3327a13d1e5e0c530144a4dca)), closes [#132](https://github.com/ExaDev/agent-permissions/issues/132) [#131](https://github.com/ExaDev/agent-permissions/issues/131)
+
+### Bug Fixes
+
+* **evaluate:** close the ways a restriction was skipped through the hook ([42352ec](https://github.com/ExaDev/agent-permissions/commit/42352ec4e0f7595a3915e4afffaef8ea03133745))
+
 ## [7.2.3](https://github.com/ExaDev/agent-permissions/compare/v7.2.2...v7.2.3) (2026-12-24)
 
 ### Bug Fixes
