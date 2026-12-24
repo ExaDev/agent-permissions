@@ -96,10 +96,11 @@ function judgeAs(
   input: ToolCall["input"],
   root: string,
   context: EvaluationContext,
+  as: string = toolName,
 ): ToolCallEvaluation {
-  const subjects = toolSubjects(toolName, input, root);
+  const subjects = toolSubjects(as, input, root);
   if (subjects === undefined) {
-    const field = SUBJECT_FIELDS[toolName.toLowerCase()]?.field;
+    const field = SUBJECT_FIELDS[as.toLowerCase()]?.field;
     return {
       decision: "deny",
       toolName,
@@ -161,8 +162,9 @@ export function evaluateToolCall(
     ...(call.restrictedAs ?? []),
   ];
   for (const name of names) {
-    // Judged by the name alone where the tool it stands for reads the input.
-    const other = judgeAs(compiled, name, call.input, root, context);
+    // Under its own name, against what the tool it stands for is judged by.
+    const as = monitored ? "Bash" : call.name;
+    const other = judgeAs(compiled, name, call.input, root, context, as);
     if (!isRuled(other) || other.unreadable !== undefined) continue;
     const allows = monitored && name === call.name && !isRuled(judged);
     if (allows || STRICTNESS[other.decision] > STRICTNESS[judged.decision]) {

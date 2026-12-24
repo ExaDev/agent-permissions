@@ -907,6 +907,348 @@
       "tool": "Bash",
       "input": "ls ~/Mearman; df /",
       "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.042",
+      "from": "recorded: a command read loosely > denies \"files=($(sudo ls /root)); echo ${files[0]}\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "files=($(sudo ls /root)); echo ${files[0]}",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.043",
+      "from": "recorded: a command read loosely > denies \"a=(\\\"(x)\\\" y); git add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "a=(\"(x)\" y); git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.044",
+      "from": "recorded: a command read loosely > denies \"x=$(((a+b)*2))\\ncat <<EOF\\ndon't\\nEOF\\nsudo ls\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "x=$(((a+b)*2))\ncat <<EOF\ndon't\nEOF\nsudo ls",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.045",
+      "from": "recorded: a command read loosely > denies \"x=$((a*(b+(c))<<2))\\nsudo ls\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "x=$((a*(b+(c))<<2))\nsudo ls",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.046",
+      "from": "recorded: a command read loosely > denies \"FOO=1 git commit -m '>' --no-verify\" under git commit * --no-verify*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git commit * --no-verify*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "FOO=1 git commit -m '>' --no-verify",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.047",
+      "from": "recorded: a command read loosely > denies \"for i in 1; do echo x > /etc/passwd; done\" under echo * > /etc/*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "echo * > /etc/*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "for i in 1; do echo x > /etc/passwd; done",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.048",
+      "from": "recorded: a command read loosely > denies \"for i in 1; do /usr/bin/git push; done\" under /usr/bin/git push:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "/usr/bin/git push:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "for i in 1; do /usr/bin/git push; done",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.049",
+      "from": "recorded: a command read loosely > denies \"a[1<<2]=x\\nsudo ls\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "a[1<<2]=x\nsudo ls",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.050",
+      "from": "recorded: a command read loosely > denies \"git push>/dev/null\" under git push:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git push:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "git push>/dev/null",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.051",
+      "from": "recorded: a command read loosely > denies \"sudo</dev/null ls\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "sudo</dev/null ls",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.052",
+      "from": "recorded: a command read loosely > denies \"bash <<EOF\\ngit \\\\\\n add -A\\nEOF\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "bash <<EOF\ngit \\\n add -A\nEOF",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.053",
+      "from": "recorded: a command read loosely > denies \"cat <<EOF\\nfoo \\\\\\n$(sudo ls)\\nEOF\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "cat <<EOF\nfoo \\\n$(sudo ls)\nEOF",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.054",
+      "from": "recorded: a command read loosely > denies \"echo $'it\\\\'s'; FOO=1 sudo ls\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "echo $'it\\'s'; FOO=1 sudo ls",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.055",
+      "from": "recorded: a command read loosely > denies \"cat <<'E F'\\ndon't\\nE F\\nFOO=1 sudo ls\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "cat <<'E F'\ndon't\nE F\nFOO=1 sudo ls",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.056",
+      "from": "recorded: a command read loosely > denies \"env -u FOO sudo ls\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "env -u FOO sudo ls",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.057",
+      "from": "recorded: a command read loosely > denies \"bash <<< 'git add -A'\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "bash <<< 'git add -A'",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.058",
+      "from": "recorded: a command read loosely > denies \"eval eval git add -A\" under git add -A*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "git add -A*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "eval eval git add -A",
+      "expect": "deny"
+    },
+    {
+      "id": "evaluate-restriction.059",
+      "from": "recorded: a command read loosely > does not deny \"command -v sudo\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "command -v sudo",
+      "expect": "allow"
+    },
+    {
+      "id": "evaluate-restriction.060",
+      "from": "recorded: a command read loosely > does not deny \"if command -v sudo >/dev/null; then echo y; fi\" under sudo:*",
+      "kind": "evaluate",
+      "policy": {
+        "defaultMode": "autonomous",
+        "rules": [
+          {
+            "tool": "Bash",
+            "pattern": "sudo:*",
+            "tier": "deny"
+          }
+        ]
+      },
+      "tool": "Bash",
+      "input": "if command -v sudo >/dev/null; then echo y; fi",
+      "expect": "allow"
     }
   ]
 }

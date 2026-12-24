@@ -26,6 +26,13 @@ const LEADING_WORDS: ReadonlySet<string> = new Set([
 /** A redirection, with the file it names unless that is the next word. */
 const REDIRECTION = /^\d*(?:<<<|>>|>\||<>|[<>]&?|&>>?)(.*)$/;
 
+/** Options of a leading word that take the next word as their value. */
+const WRAPPER_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set([
+  "-u",
+  "-C",
+  "-S",
+]);
+
 /** Git's global options that take the next word as their value. */
 const GIT_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set([
   "-C",
@@ -46,49 +53,73 @@ const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=/;
 export function restrictionCommands(line: string): string[] {
   const { commands: simple, scripts } = simpleCommands(line);
   const commands: string[] = scripts.flatMap(restrictionCommands);
-  for (const all of simple) {
-    const words = withoutRedirections(all);
-    let start = 0;
-    while (start < words.length) {
-      const word = words[start] ?? "";
-      if (word === "function") start += 2;
-      else if (LEADING_WORDS.has(word) || ASSIGNMENT.test(word)) start += 1;
-      // The options of a leading word, as in `env -i` and `time -p`.
-      else if (start > 0 && word.startsWith("-")) start += 1;
-      else break;
-    }
-    const rest = words.slice(start);
-    const program = rest[0];
-    if (program === undefined) continue;
-    const name = program.slice(program.lastIndexOf("/") + 1);
-
-    if (SHELLS.has(name)) {
-      const flag = rest.findIndex((word) => /^-[a-z]*c[a-z]*$/.test(word));
-      const after = flag === -1 ? [] : rest.slice(flag + 1);
-      const script = after.find((word) => !word.startsWith("-"));
-      if (script !== undefined) {
-        commands.push(...restrictionCommands(script));
-      }
-    }
-    if (program === "eval") {
-      commands.push(...restrictionCommands(rest.slice(1).join(" ")));
-    }
-
-    if (name === "git") {
-      let index = 1;
-      while (rest[index]?.startsWith("-") === true) {
-        index += GIT_OPTIONS_WITH_VALUE.has(rest[index] ?? "") ? 2 : 1;
-      }
-      commands.push(["git", ...rest.slice(index)].join(" "));
-    } else {
-      commands.push(rest.join(" "));
-    }
-    // A program named by path is also matched by its bare name.
-    if (name !== program && name !== "git") {
-      commands.push([name, ...rest.slice(1)].join(" "));
+  for (const words of simple) {
+    // Both with and without redirections: a quoted `>` reads like one, and a rule may name one.
+    const stripped = withoutRedirections(words);
+    for (const reading of stripped.length === words.length
+      ? [words]
+      : [words, stripped]) {
+      readCommand(reading, commands);
     }
   }
   return commands;
+}
+
+/** Add what one simple command runs to `commands`. */
+function readCommand(words: readonly string[], commands: string[]): void {
+  let start = 0;
+  let evaluated = false;
+  while (start < words.length) {
+    const word = words[start] ?? "";
+    if (word === "function") start += 2;
+    else if (word === "eval") {
+      evaluated = true;
+      start += 1;
+    } else if (word === "command" && /^-[vV]/.test(words[start + 1] ?? "")) {
+      // `command -v` only looks a program up.
+      return;
+    } else if (LEADING_WORDS.has(word) || ASSIGNMENT.test(word)) start += 1;
+    // The options of a leading word, as in `env -i` and `time -p`.
+    else if (start > 0 && word.startsWith("-")) {
+      start += WRAPPER_OPTIONS_WITH_VALUE.has(word) ? 2 : 1;
+    } else break;
+  }
+  const rest = words.slice(start);
+  const program = rest[0];
+  if (program === undefined) return;
+  // What `eval` runs is read again as a line.
+  if (evaluated) commands.push(...restrictionCommands(rest.join(" ")));
+  const name = program.slice(program.lastIndexOf("/") + 1);
+
+  if (SHELLS.has(name)) {
+    const here = rest.indexOf("<<<");
+    const flag = rest.findIndex((word) => /^-[a-z]*c[a-z]*$/.test(word));
+    const script =
+      here === -1
+        ? flag === -1
+          ? undefined
+          : rest.slice(flag + 1).find((word) => !word.startsWith("-"))
+        : rest[here + 1];
+    if (script !== undefined) {
+      commands.push(...restrictionCommands(script));
+    }
+  }
+
+  // A program named by path is also matched by its bare name.
+  const spellings = name === program ? [name] : [program, name];
+  if (name === "git") {
+    let index = 1;
+    while (rest[index]?.startsWith("-") === true) {
+      index += GIT_OPTIONS_WITH_VALUE.has(rest[index] ?? "") ? 2 : 1;
+    }
+    for (const spelling of spellings) {
+      commands.push([spelling, ...rest.slice(index)].join(" "));
+    }
+  } else {
+    for (const spelling of spellings) {
+      commands.push([spelling, ...rest.slice(1)].join(" "));
+    }
+  }
 }
 
 function withoutRedirections(words: readonly string[]): string[] {
@@ -130,7 +161,8 @@ function scan(
     quoted: boolean;
     shell: boolean;
   }[] = [];
-  let arithmetic = 0;
+  // Whether a word of the current command names a shell, kept as words end.
+  let shell = false;
   let words: string[] = [];
   let word: string | undefined;
   let depth = 0;
@@ -140,13 +172,17 @@ function scan(
     word = (word ?? "") + part;
   };
   const endWord = (): void => {
-    if (word !== undefined) words.push(word);
+    if (word !== undefined) {
+      words.push(word);
+      shell ||= SHELLS.has(word.slice(word.lastIndexOf("/") + 1));
+    }
     word = undefined;
   };
   const endCommand = (): void => {
     endWord();
     if (words.length > 0) commands.push(words);
     words = [];
+    shell = false;
   };
   /** Read the substitution opening at `i`, if one does. */
   const substitution = (): boolean => {
@@ -160,31 +196,43 @@ function scan(
     add("$()");
     return true;
   };
-  /** Pass the bodies of the heredocs opened on the line that just ended at `i`. The shell runs the substitutions of an unquoted one. */
+  /** Pass the bodies of the heredocs opened on the line that just ended at `i`. The shell joins the continued lines of an unquoted one and runs its substitutions. */
   const skipHeredocs = (): void => {
-    for (const { delimiter, stripTabs, quoted, shell } of heredocs.splice(0)) {
-      const body: string[] = [];
+    for (const heredoc of heredocs.splice(0)) {
+      const lines: string[] = [];
       while (i < text.length) {
         const found = text.indexOf("\n", i);
         const end = found === -1 ? text.length : found;
-        const bodyLine = text.slice(i, end);
-        if (
-          (stripTabs ? bodyLine.replace(/^\t+/, "") : bodyLine) === delimiter
-        ) {
-          i = end + 1;
-          break;
-        }
-        body.push(bodyLine);
-        while (!quoted && i < end) {
-          if (text.charAt(i) === "\\") i += 2;
-          else if (!substitution()) i += 1;
-        }
-        // A substitution may have run past the end of its first line.
-        const next = i > end ? text.indexOf("\n", i) : end;
-        i = next === -1 ? text.length : next + 1;
+        const line = text.slice(i, end);
+        i = end + 1;
+        const closing = heredoc.stripTabs ? line.replace(/^\t+/, "") : line;
+        if (closing === heredoc.delimiter) break;
+        lines.push(line);
       }
-      if (shell) scripts.push(body.join("\n"));
-      word = undefined;
+      let body = lines.join("\n");
+      if (!heredoc.quoted) {
+        body = body.replaceAll("\\\n", "");
+        substitutions(body, scanned);
+      }
+      if (heredoc.shell) scripts.push(body);
+    }
+  };
+
+  /** Read the quoted or plain text from `i` up to `close`, where no command starts, but substitutions still run. */
+  const data = (close: number): void => {
+    let quote = "";
+    while (i < close) {
+      const c = text.charAt(i);
+      if (quote !== "'" && substitution()) continue;
+      if (c === "\\" && quote !== "'") {
+        add(text.charAt(i + 1));
+        i += 2;
+        continue;
+      }
+      if (quote === "" && (c === "'" || c === '"')) quote = c;
+      else if (c === quote) quote = "";
+      add(c);
+      i += 1;
     }
   };
 
@@ -223,32 +271,47 @@ function scan(
       const found = text.indexOf("\n", i);
       i = found === -1 ? text.length : found;
     } else if (c === "<" && text.charAt(i + 1) === "<") {
-      const opener = /^<<(-?)[ \t]*(\\?)(['"]?)([^\s'"\\;&|<>()]+)\3/.exec(
-        text.slice(i),
-      );
-      // `<<` inside `((…))` is a shift.
-      if (opener === null || text.charAt(i - 1) === "<" || arithmetic > 0) {
+      const opener =
+        /^<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|(\\?)([^\s'"\\;&|<>()]+))/.exec(
+          text.slice(i),
+        );
+      if (text.charAt(i + 2) === "<") {
+        endWord();
+        words.push("<<<");
+        i += 3;
+      } else if (opener === null || /\[[^\]]*$/.test(word ?? "")) {
+        // In a subscript, `<<` is a shift.
         add("<<");
         i += 2;
       } else {
         endWord();
+        const quoted = opener[2] ?? opener[3];
         heredocs.push({
-          delimiter: opener[4] ?? "",
+          delimiter: quoted ?? opener[5] ?? "",
           stripTabs: opener[1] === "-",
-          quoted: opener[2] !== "" || opener[3] !== "",
-          shell: words.some((w) => SHELLS.has(w.slice(w.lastIndexOf("/") + 1))),
+          quoted: quoted !== undefined || opener[4] !== "",
+          shell,
         });
         i += opener[0].length;
       }
+    } else if (c === "<" || c === ">") {
+      // A redirection ends the word before it, unless that is its file descriptor.
+      if (word !== undefined && !/^(?:\d+|[<>&]+)$/.test(word)) endWord();
+      add(c);
+      i += 1;
     } else if (c === "$" && text.charAt(i + 1) === "'") {
-      // `$'…'` is a quoted word.
+      // `$'…'` is a quoted word, in which a backslash escapes.
+      add("");
+      for (i += 2; i < text.length && text.charAt(i) !== "'"; i += 1) {
+        if (text.charAt(i) === "\\") i += 1;
+        add(text.charAt(i));
+      }
       i += 1;
     } else if (c === "(" && word?.endsWith("=") === true) {
       // An array's elements are data.
-      const found = text.indexOf(")", i);
-      const close = found === -1 ? text.length : found + 1;
-      add(text.slice(i, close));
-      i = close;
+      data(closingParen(text, i) + 1);
+    } else if (c === "(" && arithmeticEnd(text, i) !== undefined) {
+      data((arithmeticEnd(text, i) ?? i) + 1);
     } else if (c === "\n") {
       endCommand();
       i += 1;
@@ -256,8 +319,6 @@ function scan(
     } else if (c === ";" || c === "|" || c === "(" || c === ")") {
       if (c === "(") depth += 1;
       if (c === ")") depth -= 1;
-      if (text.startsWith("((", i)) arithmetic += 1;
-      if (text.startsWith("))", i) && arithmetic > 0) arithmetic -= 1;
       endCommand();
       i += 1;
     } else if (c === "&") {
@@ -278,4 +339,42 @@ function scan(
   }
   endCommand();
   return i;
+}
+
+/** Read the commands of the substitutions in `text`, a heredoc body. */
+function substitutions(text: string, scanned: Scanned): void {
+  let i = 0;
+  while (i < text.length) {
+    if (text.charAt(i) === "\\") i += 2;
+    else if (text.startsWith("$(", i) && !text.startsWith("$((", i)) {
+      i = scan(text, i + 2, ")", scanned);
+    } else if (text.charAt(i) === "`") i = scan(text, i + 1, "`", scanned);
+    else i += 1;
+  }
+}
+
+/** The index of the `)` closing the `(` at `open`, skipping quoted text, or the end of the text. */
+function closingParen(text: string, open: number): number {
+  let depth = 0;
+  let quote = "";
+  for (let i = open; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (c === "\\" && quote !== "'") i += 1;
+    else if (quote !== "") {
+      if (c === quote) quote = "";
+    } else if (c === "'" || c === '"') quote = c;
+    else if (c === "(") depth += 1;
+    else if (c === ")") {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return text.length;
+}
+
+/** Where the arithmetic `((…))` opening at `open` ends, or `undefined` when two subshells open there. */
+function arithmeticEnd(text: string, open: number): number | undefined {
+  if (text.charAt(open + 1) !== "(") return undefined;
+  const end = closingParen(text, open);
+  return closingParen(text, open + 1) === end - 1 ? end : undefined;
 }
