@@ -35,7 +35,8 @@
   "files": [
     "dist",
     "agent-permissions.schema.json",
-    ".claude-plugin"
+    ".claude-plugin",
+    ".mcp.json"
   ],
   "engines": {
     "node": ">=24"
