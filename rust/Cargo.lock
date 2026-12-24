@@ -105,9 +105,9 @@ dependencies = [
 
 [[package]]
 name = "trilean-eval"
-version = "3.9.0"
+version = "3.9.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5b9755ae75ddc60e4966c3484af2a286a63eef575076dbd75cfd17d3b978b0d"
+checksum = "3acdef395d28433254c174ce89eba06fc1c79412d8deffb4cb557583a5dd66a0"
 dependencies = [
  "trilean-json-shape",
  "trilean-regex",
@@ -145,9 +145,9 @@ checksum = "06398f711d652bfb43b1c1de61095911c2822d9a483f79e7748d283a20dfa076"
 
 [[package]]
 name = "trilean-regex"
-version = "2.0.21"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8717e269497a19d2a75db3f6ce18d97c365c7e31f4902dcf9ae761df2c21a8d2"
+checksum = "5264ce8c686ad7090f0584800f06e4e27d1ee15bd5cd2d47cf00c95bf13ca506"
 
 [[package]]
 name = "unicode-ident"
