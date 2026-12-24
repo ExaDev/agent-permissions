@@ -145,7 +145,7 @@ jobs:
         run: rustup toolchain install
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-deny@0.20.2
+          tool: cargo-deny@0.22.3
       - name: Check the dependency allowlist
         run: sh scripts/rust.sh deny
       # cargo-deny cannot fail on an allowed crate nothing uses, so the allowlist is compared with the graph cargo-deny itself reports, separately.
