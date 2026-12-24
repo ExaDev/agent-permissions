@@ -2,7 +2,7 @@
   "mcpServers": {
     "agent-perms": {
       "command": "npx",
-      "args": ["-y", "agent-perms-mcp"]
+      "args": ["-y", "agent-perms", "mcp"]
     }
   }
 }
