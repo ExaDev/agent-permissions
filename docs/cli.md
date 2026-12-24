@@ -75,6 +75,14 @@ agent-perms check --tool Bash --input "git status" --policy-file .agents/permiss
 
 Exits 0 with `allow` or 1 with `deny`.
 
+## hook
+
+```bash
+agent-perms hook --harness claude|codex|antigravity --policy <file> [--project]
+```
+
+Answers a harness's pre-tool-call hook from stdin: see [the hook](hook.md).
+
 ## replay
 
 ```bash

@@ -140,6 +140,11 @@
             ],
             "description": "Permission tier to apply when this rule matches."
           },
+          "reason": {
+            "description": "Why the rule exists and what to do instead. Shown to the model when the rule refuses or asks about a call.",
+            "type": "string",
+            "minLength": 1
+          },
           "approvers": {
             "description": "On an ask rule: the roles and actors who may approve the request, and how long it may wait. An unresolved request expires as a deny.",
             "type": "object",

@@ -72,6 +72,12 @@ import { sync } from "agent-perms/sync";
 // Generate a policy confining the file tools to directories
 import { confine } from "agent-perms/confine";
 
+// Judge a tool call as the model emitted it (a name and an input object)
+import { evaluateToolCall } from "agent-perms/tool-call";
+
+// Answer a harness's pre-tool-call hook
+import { runHook } from "agent-perms/hook";
+
 // Answer a host's permission prompts from the policy
 import { createPermissionPrompt } from "agent-perms/prompt-tool";
 ```
@@ -105,6 +111,10 @@ evaluate(policy, "bash", "npm run build", ctx);
 ```
 
 Tool names are matched case-insensitively (`Bash` matches `bash`).
+
+## Calls as the model emits them
+
+`evaluateToolCall(policy, { name, input }, root, context)` maps a call to the strings patterns match (the command for `Bash`, the file path for the file tools, resolved against `root` and judged absolute and `./`-relative, the URL for `WebFetch`, the query for `WebSearch`), judges every command of a shell line and returns the strictest decision with its explanation and whether the tool is hidden. Other tools, MCP tools included, are judged by name only. An input without the field its tool is judged by is refused. Pass a compiled policy to judge many calls.
 
 ## Converting string rules
 

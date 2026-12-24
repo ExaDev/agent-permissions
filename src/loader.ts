@@ -384,6 +384,23 @@ export async function loadPolicy(
   return mergeLayers(layers);
 }
 
+/**
+ * The layers found from `cwd`, outermost first, for a host that merges them beneath layers of its own.
+ *
+ * @throws PolicyLoadError as {@link loadPolicy} does.
+ */
+export async function loadPolicyLayers(
+  options: PolicyLoadOptions,
+): Promise<PolicyLayer[]> {
+  const { layers, failures } = await loadLayers(options.cwd);
+  if (failures.length > 0) throw new PolicyLoadError(failures);
+  return layers.map((layer) => ({
+    source: layer.file.path,
+    policy: layer.policy,
+    ceiling: layer.policy.ceiling === true,
+  }));
+}
+
 /** Thrown by `loadPolicy`, and given to `watchPolicy`'s error callback, when a layer file is there but cannot be used. */
 export class PolicyLoadError extends Error {
   /** One line per file that could not be read, parsed or validated. */
