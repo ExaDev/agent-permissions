@@ -1,3 +1,19 @@
+## [7.3.2](https://github.com/ExaDev/agent-permissions/compare/v7.3.1...v7.3.2) (2026-12-27)
+
+### Tests
+
+* list the release dispatch tests as kept in TypeScript ([8b8a1d4](https://github.com/ExaDev/agent-permissions/commit/8b8a1d45fad373bc5127d7f80d271e9bf756653f))
+
+### Build
+
+* **deps:** bump rust-toolchain from 1.100.1 to 1.101.0 in /rust ([2ff40ae](https://github.com/ExaDev/agent-permissions/commit/2ff40aeeddbbf52e773eb048957d3b70c8285664))
+* **deps:** bump trilean-eval from 3.9.0 to 3.9.1 in /rust ([ea40f5d](https://github.com/ExaDev/agent-permissions/commit/ea40f5dbd3316cc4ec3b97b46f4c6fe7c7dc8e96))
+* **deps:** bump trilean-json-shape from 3.9.0 to 3.9.1 in /rust ([b2842b9](https://github.com/ExaDev/agent-permissions/commit/b2842b9f81f34c6c6b51e2ab0c2ff0adc5fa8ff7))
+
+### CI
+
+* release bot-merged bumps through workflow_dispatch ([a7ae051](https://github.com/ExaDev/agent-permissions/commit/a7ae05105bfc6135a60eb2bd28ec0be3bdb2df44))
+
 ## [7.3.1](https://github.com/ExaDev/agent-permissions/compare/v7.3.0...v7.3.1) (2026-12-24)
 
 ### Bug Fixes
