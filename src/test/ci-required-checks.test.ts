@@ -35,7 +35,7 @@ const workflow = Workflow.parse(
 const AGGREGATE = "required-checks";
 
 /**
- * The only conditions that make a job run on a push and never on a pull request. Any other
+ * The only conditions that make a job run on a push or a dispatch and never on a pull request. Any other
  * condition on a job outside the aggregate is refused, because a condition that merely mentions the
  * push event (`push || pull_request`, a negation, a status function) can still run on a pull
  * request.
@@ -43,6 +43,7 @@ const AGGREGATE = "required-checks";
 const PUSH_ONLY_CONDITIONS: readonly string[] = [
   "github.event_name == 'push'",
   "github.ref == 'refs/heads/main' && github.event_name == 'push'",
+  "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
 ];
 
 /** The status functions that let a job run although a job it needs was skipped or failed. */
