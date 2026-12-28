@@ -1,3 +1,9 @@
+## [7.3.3](https://github.com/ExaDev/agent-permissions/compare/v7.3.2...v7.3.3) (2026-12-28)
+
+### CI
+
+* **deps:** bump taiki-e/install-action from 2.91.1 to 2.91.5 ([9fa5ae5](https://github.com/ExaDev/agent-permissions/commit/9fa5ae5414a197548e717b3b8ff0a5653fd9d766))
+
 ## [7.3.2](https://github.com/ExaDev/agent-permissions/compare/v7.3.1...v7.3.2) (2026-12-27)
 
 ### Tests
